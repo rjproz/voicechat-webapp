@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="VoiceMesh">
+  <rect width="512" height="512" rx="112" fill="#080b10"/>
+  <circle cx="256" cy="256" r="148" fill="none" stroke="#b8ff3d" stroke-width="26"/>
+  <circle cx="256" cy="256" r="44" fill="#b8ff3d"/>
+  <g stroke="#b8ff3d" stroke-width="24" stroke-linecap="round">
+    <path d="M256 64v52"/>
+    <path d="M256 396v52"/>
+    <path d="M64 256h52"/>
+    <path d="M396 256h52"/>
+  </g>
+</svg>

@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080b10">
+  <meta name="color-scheme" content="dark">
+  <title>VoiceMesh — Peer-to-peer group voice chat</title>
+  <meta
+    name="description"
+    content="VoiceMesh is a free peer-to-peer group voice chat. Host a room, share a 6-digit code or invite link, and talk browser-to-browser with push-to-talk, noise reduction, and no accounts."
+  >
+  <meta name="keywords" content="group voice chat, peer to peer voice, WebRTC voice, push to talk, private voice room, no account voice chat">
+  <meta name="author" content="Rajkumar Pramanik">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="application-name" content="VoiceMesh">
+  <meta name="apple-mobile-web-app-title" content="VoiceMesh">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="canonical" href="{{PUBLIC_URL}}">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="VoiceMesh">
+  <meta property="og:title" content="VoiceMesh — Peer-to-peer group voice chat">
+  <meta property="og:description" content="Host a room, share a 6-digit code and talk directly browser-to-browser. Push-to-talk, noise reduction, no accounts and no media server.">
+  <meta property="og:url" content="{{PUBLIC_URL}}">
+  <meta property="og:image" content="{{PUBLIC_IMAGE}}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="VoiceMesh — group voice chat straight between browsers">
+  <meta property="og:locale" content="en_US">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="VoiceMesh — Peer-to-peer group voice chat">
+  <meta name="twitter:description" content="Host a room, share a 6-digit code and talk directly browser-to-browser. Push-to-talk, noise reduction, no accounts.">
+  <meta name="twitter:image" content="{{PUBLIC_IMAGE}}">
+
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "VoiceMesh",
+      "url": "{{PUBLIC_URL}}",
+      "description": "Free peer-to-peer group voice chat with 6-digit room codes, invite links, push-to-talk and noise reduction. No accounts and no media server.",
+      "applicationCategory": "CommunicationApplication",
+      "operatingSystem": "Any",
+      "browserRequirements": "Requires WebRTC, WebSocket and microphone permission",
+      "image": "{{PUBLIC_IMAGE}}",
+      "author": {
+        "@type": "Person",
+        "name": "Rajkumar Pramanik",
+        "email": "rjproz@hybriona.com"
+      },
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "featureList": [
+        "Peer-to-peer group voice chat",
+        "6-digit room codes",
+        "Invite links",
+        "Push to talk",
+        "RNNoise noise reduction",
+        "No accounts"
+      ]
+    }
+  </script>
+
+  <script>
+    // Resolve the mount directory first. A reverse proxy may expose a subpath
+    // without a trailing slash (e.g. /voicemesh); add it so relative assets and
+    // API/WS URLs stay under the mount. Assets are injected from here, after
+    // the <base> tag exists, so the browser's preload scanner never requests
+    // them from the wrong path.
+    (function () {
+      var path = window.location.pathname || '/';
+      if (path.charAt(path.length - 1) === '/') {
+        // already a directory
+      } else if (/\.[a-z0-9]+$/i.test(path)) {
+        path = path.slice(0, path.lastIndexOf('/') + 1) || '/';
+      } else {
+        path += '/';
+        window.history.replaceState(
+          null,
+          '',
+          path + window.location.search + window.location.hash
+        );
+      }
+
+      var base = document.createElement('base');
+      base.href = path;
+      document.head.appendChild(base);
+
+      var style = document.createElement('link');
+      style.rel = 'stylesheet';
+      style.href = 'styles.css';
+      document.head.appendChild(style);
+
+      var manifest = document.createElement('link');
+      manifest.rel = 'manifest';
+      manifest.href = 'site.webmanifest';
+      document.head.appendChild(manifest);
+
+      var touchIcon = document.createElement('link');
+      touchIcon.rel = 'apple-touch-icon';
+      touchIcon.href = 'icon-512.png';
+      document.head.appendChild(touchIcon);
+    })();
+  </script>
+  <style>
+    html {
+      background: #080b10;
+    }
+  </style>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23080b10'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23b8ff3d' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%23b8ff3d'/%3E%3C/svg%3E">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand" id="brand" aria-label="VoiceMesh">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6">
+              <circle cx="12" cy="12" r="9"></circle>
+              <circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"></circle>
+              <path d="M12 3v3M12 18v3M3 12h3M18 12h3"></path>
+            </svg>
+          </span>
+          <span class="brand-word">VOICE<span>MESH</span></span>
+        </div>
+
+        <div class="room-ident hidden" id="room-ident">
+          <span class="room-ident-label">Room</span>
+          <span id="room-code" class="room-code">000 000</span>
+          <button
+            class="icon-btn"
+            id="copy-invite-btn"
+            type="button"
+            title="Copy invite link"
+            aria-label="Copy invite link"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div
+          class="conn-status"
+          id="conn-status"
+          data-state="connecting"
+          title="Connecting"
+          role="status"
+          aria-label="Connection status: connecting"
+        >
+          <span class="dot" aria-hidden="true"></span>
+          <span class="visually-hidden" id="conn-label">Connecting</span>
+        </div>
+        <button class="btn danger ghost hidden" id="leave-btn" type="button">Leave</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- ------------------------------------------------------------------ -->
+      <!-- Lobby                                                               -->
+      <!-- ------------------------------------------------------------------ -->
+      <section id="lobby-view" class="view">
+        <div class="hero">
+          <p class="eyebrow">Peer-to-peer &middot; no media server &middot; no accounts</p>
+          <h1>Group voice,<br><span>straight between you.</span></h1>
+          <p class="lede">
+            Spin up a room, share a 6-digit code and talk. Audio travels directly
+            between browsers — the server only introduces you.
+          </p>
+        </div>
+
+        <div class="lobby-grid">
+          <div class="card identity-card">
+            <div class="card-head">
+              <h2>You</h2>
+              <span class="tag">Saved on this device</span>
+            </div>
+            <div class="name-row">
+              <div class="avatar" id="lobby-avatar" aria-hidden="true">?</div>
+              <div class="name-info">
+                <span class="label">Display name</span>
+                <span class="name-value" id="lobby-name">Not set</span>
+              </div>
+              <button class="btn ghost small" id="edit-name-btn" type="button">Edit</button>
+            </div>
+            <p class="hint">Your identity is a browser cookie. Names can repeat; cookies cannot.</p>
+          </div>
+
+          <div class="card host-card">
+            <div class="card-head">
+              <h2>Start a room</h2>
+            </div>
+            <p class="card-copy">Create a room, get a code, then invite anyone.</p>
+            <button class="btn primary block" id="host-btn" type="button" disabled>Host a room</button>
+            <p class="hint" id="host-hint">Set a display name to start.</p>
+          </div>
+
+          <div class="card join-card">
+            <div class="card-head">
+              <h2>Join a room</h2>
+            </div>
+            <p class="card-copy">Enter the 6-digit code you were given.</p>
+            <form id="join-form" class="join-form" novalidate>
+              <input
+                id="join-code"
+                class="code-input"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="6"
+                placeholder="000000"
+                aria-label="Room code"
+              >
+              <button class="btn primary" id="join-btn" type="submit" disabled>Join</button>
+            </form>
+            <p class="inline-error hidden" id="join-error" role="alert"></p>
+            <p class="hint" id="join-hint">Set a display name to join.</p>
+          </div>
+
+          <div class="card devices-card">
+            <div class="card-head">
+              <h2>Audio devices</h2>
+              <button class="btn ghost small" id="mic-test-btn" type="button">Test mic</button>
+            </div>
+            <label class="field">
+              <span>Microphone</span>
+              <select id="input-select"><option value="default">System default</option></select>
+            </label>
+            <label class="field">
+              <span>Speaker</span>
+              <select id="output-select"><option value="default">System default</option></select>
+            </label>
+            <label class="switch-row">
+              <span>Noise suppression</span>
+              <input type="checkbox" id="noise-suppression" checked>
+              <span class="switch-track" aria-hidden="true"></span>
+            </label>
+            <div class="meter-row">
+              <span class="label">Input level</span>
+              <div class="meter" aria-hidden="true"><span id="lobby-meter"></span></div>
+            </div>
+            <p class="hint" id="device-hint">
+              Browsers only reveal device names after mic permission is granted.
+            </p>
+          </div>
+        </div>
+
+        <footer class="lobby-footer">
+          <p>Rooms live in memory and vanish when everyone leaves. Nothing is recorded.</p>
+        </footer>
+      </section>
+
+      <!-- ------------------------------------------------------------------ -->
+      <!-- Room                                                                -->
+      <!-- ------------------------------------------------------------------ -->
+      <section id="room-view" class="view hidden">
+        <div class="room-body">
+          <div class="room-main">
+            <div class="card members-card">
+              <div class="card-head">
+                <h2>In the room</h2>
+                <span class="count" id="member-count">0 / 0</span>
+              </div>
+              <ul class="member-list" id="member-list"></ul>
+              <p class="hint empty-hint hidden" id="empty-hint">Waiting for people to join…</p>
+            </div>
+
+            <div class="card room-devices-card">
+              <div class="card-head">
+                <h2>Audio devices</h2>
+              </div>
+              <div class="room-device-grid">
+                <label class="field">
+                  <span>Microphone</span>
+                  <select id="room-input-select"><option value="default">System default</option></select>
+                </label>
+                <label class="field">
+                  <span>Speaker</span>
+                  <select id="room-output-select"><option value="default">System default</option></select>
+                </label>
+              </div>
+              <label class="switch-row">
+                <span>Noise suppression</span>
+                <input type="checkbox" id="room-noise-suppression" checked>
+                <span class="switch-track" aria-hidden="true"></span>
+              </label>
+              <p class="hint noise-mode-hint" id="noise-mode-hint">RNNoise when available, otherwise browser suppression.</p>
+              <p class="hint" id="output-hint">Master volume applies to everyone in the room.</p>
+            </div>
+          </div>
+
+          <div class="room-side">
+            <div class="card controls-card">
+              <div class="card-head">
+                <h2>Your mic</h2>
+                <span class="mic-state" id="mic-state">Live</span>
+              </div>
+
+              <div class="segmented" role="group" aria-label="Microphone mode">
+                <button type="button" class="seg active" data-mode="open">Open mic</button>
+                <button type="button" class="seg" data-mode="ptt">Push to talk</button>
+              </div>
+
+              <button class="ptt-btn" id="ptt-btn" type="button">
+                <span class="ptt-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+                    <rect x="9" y="3" width="6" height="11" rx="3"></rect>
+                    <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"></path>
+                  </svg>
+                </span>
+                <span class="ptt-label" id="ptt-label">Mute microphone</span>
+                <span class="ptt-sub" id="ptt-sub">Tap to mute</span>
+              </button>
+
+              <div class="meter-row">
+                <span class="label">Input level</span>
+                <div class="meter" aria-hidden="true"><span id="self-meter"></span></div>
+              </div>
+              <p class="hint" id="ptt-hint">Spacebar is the push-to-talk key in push-to-talk mode.</p>
+            </div>
+
+            <div class="card audio-card">
+              <div class="card-head">
+                <h2>Output</h2>
+              </div>
+              <label class="field">
+                <span>Master volume <output id="master-volume-value">100%</output></span>
+                <input id="master-volume" type="range" min="0" max="100" value="100">
+              </label>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="credit-footer">
+      <p>
+        Created by Rajkumar Pramanik -
+        <a href="mailto:rjproz@hybriona.com">rjproz@hybriona.com</a>
+      </p>
+    </footer>
+  </div>
+
+  <div id="audio-container" class="visually-hidden" aria-hidden="true"></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <div class="unlock hidden" id="audio-unlock">
+    <button class="btn primary" id="unlock-audio-btn" type="button">Tap to enable audio</button>
+  </div>
+
+  <!-- First-run / edit display name -->
+  <div class="modal hidden" id="name-modal" role="dialog" aria-modal="true" aria-labelledby="name-modal-title">
+    <div class="modal-card">
+      <p class="eyebrow" id="name-modal-eyebrow">Welcome</p>
+      <h2 id="name-modal-title">What should we call you?</h2>
+      <p class="modal-copy" id="name-modal-copy">
+        Your name is saved in this browser. You can change it any time before you host or join.
+      </p>
+      <form id="name-form" novalidate>
+        <input
+          id="name-input"
+          type="text"
+          maxlength="24"
+          placeholder="Display name"
+          autocomplete="nickname"
+          spellcheck="false"
+          required
+        >
+        <p class="field-error hidden" id="name-error">Enter a name between 1 and 24 characters.</p>
+        <button class="btn primary block" type="submit">Save &amp; continue</button>
+        <button class="btn ghost block hidden" id="name-cancel" type="button">Cancel</button>
+      </form>
+      <p class="hint">No account, no email. Identity is just a cookie.</p>
+    </div>
+  </div>
+
+  <!-- Leave-room confirmation -->
+  <div class="modal hidden" id="leave-modal" role="dialog" aria-modal="true" aria-labelledby="leave-modal-title">
+    <div class="modal-card modal-card-compact">
+      <p class="eyebrow">Leave room</p>
+      <h2 id="leave-modal-title">Leave this room?</h2>
+      <p class="modal-copy">
+        You will disconnect from the room and release your microphone.
+      </p>
+      <div class="modal-actions">
+        <button class="btn ghost" id="leave-cancel-btn" type="button">Cancel</button>
+        <button class="btn danger-solid" id="leave-confirm-btn" type="button">Leave room</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var script = document.createElement('script');
+      script.src = 'app.js';
+      document.body.appendChild(script);
+    })();
+  </script>
+</body>
+</html>
