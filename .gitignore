@@ -12,6 +12,11 @@ build/*
 .env.*
 !.env.example
 
+# Deploy configs hold SSH credentials; keep only the template
+deploy/confs/*.conf
+!deploy/confs/deploy.conf.example
+deploy/deploy.conf
+
 # Logs
 *.log
 npm-debug.log*

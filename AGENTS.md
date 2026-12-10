@@ -101,7 +101,7 @@ and unprefixed routes are accepted; `/base` redirects to `/base/`.
   `build/README.md`; it copies them only when `OUT_DIR` differs from `build`.
 - `run.sh` must stay bash-compatible and keep the sh/dash re-exec guard.
 - Pipeline: `docker save | gzip` → `build/voicechat-image.tar.gz`; server loads
-  it, replaces the container, starts detached with `--restart unless-stopped`.
+  it, replaces the container, and starts it detached with no restart policy.
 - Default host/container port is **6102**.
 - Verify platform after building:
   ```bash

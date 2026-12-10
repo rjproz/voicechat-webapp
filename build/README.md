@@ -41,7 +41,7 @@ That command:
 
 1. loads `voicechat-image.tar.gz`,
 2. replaces any existing container named `voicechat`,
-3. starts it detached with `--restart unless-stopped`,
+3. starts it detached (no restart policy),
 4. prints the URL and exits.
 
 Open:

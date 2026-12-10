@@ -146,9 +146,10 @@ as `sh run.sh` (dash), it automatically re-executes under bash.
 2. finds the newest `voicechat*.tar.gz` next to it,
 3. loads it with `docker load`,
 4. removes any previous container with the same name,
-5. starts the container detached with `--restart unless-stopped` and exits.
+5. starts the container detached (no restart policy) and exits.
 
-The app then keeps running without an SSH session. Open
+The app then keeps running without an SSH session, but it does not come back
+automatically after a server reboot or Docker daemon restart. Open
 `http://<server-ip>:6102`, or `http://<server-ip>:6102/voicechat/` when a base
 path was passed.
 

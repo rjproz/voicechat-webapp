@@ -7,7 +7,8 @@
 #   ./run.sh -p /voicechat/
 #
 # It loads the image, starts the container detached, and exits. The container
-# keeps running (--restart unless-stopped) without a login session.
+# keeps running without a login session, but it does not auto-start after a
+# reboot or Docker daemon restart (no restart policy).
 #
 # Usage:
 #   ./run.sh [-p|--path <base-path>] [-h|--help]
@@ -151,7 +152,6 @@ ARGS=(
   run
   --detach
   --name "$CONTAINER_NAME"
-  --restart unless-stopped
   --publish "${HOST_PORT}:${CONTAINER_PORT}"
   --env "BASE_PATH=${BASE_PATH}"
   --env "ROOM_GRACE_MS=${ROOM_GRACE_MS:-90000}"
