@@ -22,7 +22,7 @@ bash -n build/run.sh
 ./build.sh
 
 # deploy from build/ only, never from the repo root
-cd build && PUBLIC_ORIGIN=https://hybriona.com ./run.sh -p /voicemesh/
+cd build && PUBLIC_ORIGIN=https://hybriona.com ./run.sh
 ```
 
 Do not invent `npm test` / `npm run build`; `app/package.json` only has
@@ -78,8 +78,13 @@ lives only in `build/`.
 
 ## Base path / proxy gotchas
 
-The app supports `/` and prefixed deployments such as `/voicemesh`. Both prefixed
-and unprefixed routes are accepted; `/base` redirects to `/base/`.
+The container always serves from `/`. The public mount prefix (for example
+`/voicemesh`) comes from the reverse proxy header `X-Forwarded-Prefix` per
+request (nginx `proxy_set_header X-Forwarded-Prefix /voicemesh;`). The server
+uses it for canonical/OG/sitemap URLs, `/api/config`, and health/config output.
+Both prefixed and unprefixed routes are accepted; `/base` redirects to `/base/`.
+`run.sh` has no `-p`/`--path` flag and does not pass `BASE_PATH`; the server
+still accepts `BASE_PATH` as a fallback when no header is sent.
 
 - `index.html` injects `<base>` and loads CSS/JS dynamically from a bootstrap
   script so a no-trailing-slash mount does not 404. Do **not** add static
@@ -112,6 +117,6 @@ and unprefixed routes are accepted; `/base` redirects to `/base/`.
 
 ## Environment
 
-`PORT` (6102), `BASE_PATH`, `PUBLIC_ORIGIN`, `BIND`, `ROOM_GRACE_MS`,
-`MAX_ROOM_SIZE`, `STUN_URLS`, `TLS_CERT_FILE`, `TLS_KEY_FILE`,
-`ALLOW_ANY_ORIGIN`.
+`PORT` (6102), `PUBLIC_ORIGIN`, `BIND`, `ROOM_GRACE_MS`, `MAX_ROOM_SIZE`,
+`STUN_URLS`, `TLS_CERT_FILE`, `TLS_KEY_FILE`, `ALLOW_ANY_ORIGIN`.
+Public subpath prefix: `X-Forwarded-Prefix` request header (fallback: `BASE_PATH`).

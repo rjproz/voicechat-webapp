@@ -50,24 +50,11 @@ Open:
 http://<server-ip>:6102/
 ```
 
-To serve under a subpath:
+To serve under a subpath, keep the container at `/` and put a reverse proxy in
+front that sends the public prefix:
 
-```bash
-./run.sh -p /voicechat/
-```
-
-Open:
-
-```
-http://<server-ip>:6102/voicechat/
-```
-
-Extra slashes are normalized. All of these produce `/voicechat`:
-
-```bash
-./run.sh -p voicechat
-./run.sh -p /voicechat
-./run.sh -p //voicechat//
+```nginx
+proxy_set_header X-Forwarded-Prefix /voicechat;
 ```
 
 Show help:
@@ -121,13 +108,12 @@ shown). Rooms are in memory only; a server restart clears them.
 Environment variables can be combined with `run.sh`:
 
 ```bash
-PORT=8080 ./run.sh -p /voicechat/
+PORT=8080 ./run.sh
 ```
 
 | Variable           | Default            | Purpose                                         |
 | ------------------ | ------------------ | ----------------------------------------------- |
 | `PORT`             | `6102`             | Host port published by Docker                   |
-| `BASE_PATH`        | `/`                | Base path when `-p`/`--path` is not used        |
 | `CONTAINER_NAME`   | `voicechat`        | Docker container name                           |
 | `IMAGE`            | `voicechat:latest` | Image tag inside the archive                    |
 | `CERT_DIR`         | *(unset)*          | Directory with `fullchain.pem` + `privkey.pem`  |
@@ -150,6 +136,10 @@ MAX_ROOM_SIZE=5 ROOM_GRACE_MS=60000 ./run.sh
 # Custom STUN
 STUN_URLS="stun:stun.example.com:3478" ./run.sh
 ```
+
+The public mount prefix is supplied per request by the reverse proxy via
+`X-Forwarded-Prefix` (for example `proxy_set_header X-Forwarded-Prefix /voicemesh;`).
+The container itself always serves from `/`.
 
 `/healthz` is always available on the root path for Docker health checks and
 returns JSON with room count, uptime, and the active base path.
@@ -174,14 +164,21 @@ For a subpath deployment:
 
 ```caddyfile
 voice.example.com {
-    reverse_proxy /voicechat/* 127.0.0.1:6102
+    handle_path /voicechat/* {
+        reverse_proxy 127.0.0.1:6102 {
+            header_up X-Forwarded-Prefix /voicechat
+            header_up X-Forwarded-Proto https
+            header_up Host {host}
+        }
+    }
 }
 ```
 
 The server accepts both prefixed (`/voicechat/...`) and unprefixed paths, so the
-proxy may preserve or strip the prefix. Invite links use the configured prefix.
-If WebSocket upgrades fail with 403 because the proxy rewrote the `Host` header,
-run with `ALLOW_ANY_ORIGIN=1`.
+proxy may preserve or strip the prefix. The public prefix for canonical/OG,
+`robots.txt`, `sitemap.xml` and `/api/config` comes from `X-Forwarded-Prefix`;
+invite links follow the browser URL. If WebSocket upgrades fail with 403 because
+the proxy rewrote the `Host` header, run with `ALLOW_ANY_ORIGIN=1`.
 
 Opening the mount point **without** the trailing slash (for example
 `https://host/voicechat`) also works: the client normalizes the URL to
@@ -206,8 +203,10 @@ Set `PUBLIC_ORIGIN` to the public scheme + host so canonical, Open Graph and
 sitemap URLs are always correct:
 
 ```bash
-PUBLIC_ORIGIN=https://hybriona.com ./run.sh -p /voicemesh/
+PUBLIC_ORIGIN=https://hybriona.com ./run.sh
 ```
+
+The `/voicemesh` prefix is supplied by the proxy's `X-Forwarded-Prefix` header.
 
 The app serves `robots.txt` and `sitemap.xml` under the mount point, plus
 `og-image.png`, `icon-512.png`, `icon.svg` and `site.webmanifest`. If the domain

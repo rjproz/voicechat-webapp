@@ -159,13 +159,13 @@ Must:
    ```
    This is the "run and forget" model; no foreground process or SSH session is
    required.
-7. Print the container name, image, port mapping, base path, and public URL.
+7. Print the container name, image, port mapping, and public URL.
 8. Handle an already-running container safely.
-9. Support a reverse-proxy subpath with `-p/--path`:
-   - normalize `voicechat`, `/voicechat`, `/voicechat/`, `//voicechat//` to
-     `/voicechat`;
-   - pass `BASE_PATH` to the app;
-   - accept `/` as the default.
+9. Do not take a base-path CLI flag; serve from `/` inside the container. For a
+   reverse-proxy subpath, trust `X-Forwarded-Prefix` (e.g. `/voicemesh`):
+   - normalize it per request (path-only, no `.`/`..` segments);
+   - use it for canonical/OG/sitemap URLs and `/api/config`;
+   - accept both prefixed and unprefixed routes.
 10. Pass through standard env vars such as:
     - `PORT` (host port, default **6102** unless documented otherwise)
     - `PUBLIC_ORIGIN`
@@ -211,8 +211,8 @@ docker run -d --name "$NAME" --restart unless-stopped \
 - Add graceful shutdown for `SIGTERM` and `SIGINT`.
 - Handle basic request validation and errors.
 - If a subpath is supported:
-  - read/normalize `BASE_PATH`;
-  - serve assets/API/WebSocket under that path;
+  - read/normalize `X-Forwarded-Prefix` per request;
+  - use it for public URLs and `/api/config`;
   - accept unprefixed paths as a fallback for prefix-stripping proxies;
   - redirect `/base` → `/base/`.
 - If SEO is relevant, generate canonical/OG/sitemap URLs from request headers or
@@ -260,7 +260,10 @@ npm-debug.log*
 - Build from this workspace (possibly on Apple Silicon) using buildx emulation;
   never assume the host architecture is the target.
 - Copy the entire `build/` directory to the server.
-- Start with `./run.sh`, optionally `./run.sh -p /subpath/`.
+- Start with `./run.sh`.
+- For a subpath mount, have the reverse proxy send
+  `X-Forwarded-Prefix: /subpath` (for example in nginx:
+  `proxy_set_header X-Forwarded-Prefix /voicemesh;`).
 - The server keeps running detached with `--restart unless-stopped`.
 - Default public URL pattern:
   - `http://<server-ip>:6102/`
@@ -368,5 +371,5 @@ npm start
 
 # deploy on Ubuntu AMD64
 scp -r build ubuntu@server:~/
-ssh ubuntu@server 'cd ~/build && PUBLIC_ORIGIN=https://example.com ./run.sh -p /myapp/'
+ssh ubuntu@server 'cd ~/build && PUBLIC_ORIGIN=https://example.com ./run.sh'
 ```

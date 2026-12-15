@@ -173,8 +173,10 @@ error and keeps the code for retry.
 The WebSocket server is used **only for control and signaling**, never for audio.
 It shares the same port/process as the HTTP server. The endpoint is
 `<base-path>/ws` (for example `/voicemesh/ws`); the server also accepts plain
-`/ws` when a reverse proxy strips the base path. One WebSocket is opened per
-browser tab on page load, even while the user is still in the lobby.
+`/ws` when a reverse proxy strips the base path. The public base path comes from
+the proxy's `X-Forwarded-Prefix` header (for example `/voicemesh`). One WebSocket
+is opened per browser tab on page load, even while the user is still in the
+lobby.
 
 ### 5.1 Used for
 
@@ -558,7 +560,8 @@ user can join again within the room's grace period.
 | Variable | Default | Description |
 | --- | --- | --- |
 | `PORT` | `6102` | Server/host port |
-| `BASE_PATH` | `/` | Public mount path, e.g. `/voicemesh` |
+| `X-Forwarded-Prefix` (header) | — | Public mount prefix, e.g. `/voicemesh`, set by the reverse proxy |
+| `BASE_PATH` | `/` | Fallback mount prefix when no `X-Forwarded-Prefix` header is sent |
 | `PUBLIC_ORIGIN` | from request headers | Canonical/OG/sitemap scheme + host |
 | `ROOM_GRACE_MS` | `90000` | Offline reconnect grace |
 | `MAX_ROOM_SIZE` | `20` | Mesh participant cap |

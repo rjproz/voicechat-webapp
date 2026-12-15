@@ -4,22 +4,20 @@
 #
 # Place this next to voicechat-image.tar.gz and run:
 #   ./run.sh
-#   ./run.sh -p /voicechat/
 #
 # It loads the image, starts the container detached, and exits. The container
 # keeps running without a login session, but it does not auto-start after a
 # reboot or Docker daemon restart (no restart policy).
 #
-# Usage:
-#   ./run.sh [-p|--path <base-path>] [-h|--help]
+# The app always serves from "/" inside the container. To mount it under a
+# reverse-proxy subpath, have the proxy send `X-Forwarded-Prefix: /subpath`
+# (for example `proxy_set_header X-Forwarded-Prefix /voicemesh;` in nginx).
 #
-# The optional base path maps the app under a reverse-proxy subpath. Extra
-# slashes are ignored: "voicechat", "/voicechat/", and "//voicechat//" all
-# become "/voicechat". Requests then live at http://host:6102/voicechat/.
+# Usage:
+#   ./run.sh [-h|--help]
 #
 # Optional environment:
 #   PORT=6102                  host port
-#   BASE_PATH=/                public base URI path (the -p flag overrides it)
 #   CONTAINER_NAME=voicechat   docker container name
 #   IMAGE=voicechat:latest     image tag inside the archive
 #   CERT_DIR=/etc/voice-mesh   directory with fullchain.pem + privkey.pem
@@ -48,7 +46,6 @@ IMAGE="${IMAGE:-voicechat:latest}"
 CONTAINER_NAME="${CONTAINER_NAME:-voicechat}"
 HOST_PORT="${PORT:-6102}"
 CONTAINER_PORT=6102
-BASE_PATH="${BASE_PATH:-/}"
 
 log() { printf '[voice-mesh] %s\n' "$*"; }
 die() { printf '[voice-mesh] error: %s\n' "$*" >&2; exit 1; }
@@ -58,15 +55,16 @@ usage() {
 Usage: ./run.sh [options]
 
 Options:
-  -p, --path <path>   Serve the app under this URI base path.
-                      Extra leading/trailing slashes are normalized.
-                      Example: ./run.sh -p /voicechat/
-      --path=<path>   Same as --path <path>.
   -h, --help          Show this help.
+
+The app is served from "/" inside the container. To mount it under a subpath,
+terminate a reverse proxy in front and have it send:
+  X-Forwarded-Prefix: /subpath
+For example in nginx:
+  proxy_set_header X-Forwarded-Prefix /voicemesh;
 
 Environment:
   PORT                Host port (default 6102).
-  BASE_PATH           Base URI path when -p is not given (default /).
   CONTAINER_NAME      Docker container name (default voicechat).
   IMAGE               Image tag (default voicechat:latest).
   CERT_DIR            Directory with fullchain.pem + privkey.pem for HTTPS.
@@ -81,15 +79,6 @@ EOF
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    -p | --path)
-      [ "$#" -ge 2 ] || die "missing value for $1 (try --help)"
-      BASE_PATH="$2"
-      shift 2
-      ;;
-    --path=*)
-      BASE_PATH="${1#*=}"
-      shift
-      ;;
     -h | --help)
       usage
       exit 0
@@ -102,30 +91,6 @@ done
 
 command -v docker >/dev/null 2>&1 || die "docker is not installed."
 docker info >/dev/null 2>&1 || die "the Docker daemon is not reachable. Try: sudo systemctl start docker"
-
-# Normalize the base path: collapse duplicate slashes, add a leading slash,
-# remove trailing slashes (except for the root path).
-BASE_PATH="$(printf '%s' "$BASE_PATH" | sed -e 's#//*#/#g')"
-case "$BASE_PATH" in
-  /*) ;;
-  *) BASE_PATH="/$BASE_PATH" ;;
-esac
-while [ "$BASE_PATH" != "/" ] && [ "${BASE_PATH%/}" != "$BASE_PATH" ]; do
-  BASE_PATH="${BASE_PATH%/}"
-done
-[ -n "$BASE_PATH" ] || BASE_PATH="/"
-
-case "$BASE_PATH" in
-  *[!A-Za-z0-9._~/-]*) die "invalid base path: $BASE_PATH" ;;
-esac
-case "/$BASE_PATH/" in
-  */../* | */./*) die "base path must not contain '.' or '..' segments" ;;
-esac
-
-BASE_URL_PATH="$BASE_PATH"
-if [ "$BASE_URL_PATH" != "/" ]; then
-  BASE_URL_PATH="$BASE_URL_PATH/"
-fi
 
 ARCH="$(uname -m)"
 case "$ARCH" in
@@ -153,7 +118,6 @@ ARGS=(
   --detach
   --name "$CONTAINER_NAME"
   --publish "${HOST_PORT}:${CONTAINER_PORT}"
-  --env "BASE_PATH=${BASE_PATH}"
   --env "ROOM_GRACE_MS=${ROOM_GRACE_MS:-90000}"
   --env "MAX_ROOM_SIZE=${MAX_ROOM_SIZE:-20}"
 )
@@ -189,8 +153,7 @@ log "running."
 log "  container : $CONTAINER_NAME"
 log "  image     : $IMAGE"
 log "  port      : $HOST_PORT -> $CONTAINER_PORT"
-log "  base path : $BASE_PATH"
-log "  url       : $SCHEME://<server-ip>:$HOST_PORT$BASE_URL_PATH"
+log "  url       : $SCHEME://<server-ip>:$HOST_PORT/"
 if [ "$SCHEME" = "http" ]; then
   log "note: browsers only allow microphone access on HTTPS or localhost."
   log "      Put this behind TLS, or set CERT_DIR to enable HTTPS."

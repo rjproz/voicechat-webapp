@@ -82,6 +82,6 @@ fi
 log "done."
 log "deploy with:"
 log "  scp -r $OUT_DIR ubuntu@your-server:~/"
-log "  ssh ubuntu@your-server 'cd ~/$OUT_DIR && ./run.sh -p /voicechat/'"
+log "  ssh ubuntu@your-server 'cd ~/$OUT_DIR && ./run.sh'"
 printf '\n'
 ls -lh "$OUT_DIR/$TARBALL_NAME" "$OUT_DIR/run.sh" "$OUT_DIR/README.md"

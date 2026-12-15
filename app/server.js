@@ -36,11 +36,30 @@ function normalizePublicOrigin(raw) {
 const PORT = Number(process.env.PORT) || 6102;
 const BIND = process.env.BIND || '0.0.0.0';
 const BASE_PATH = normalizeBasePath(process.env.BASE_PATH);
-const BASE_PREFIX = BASE_PATH === '/' ? '' : BASE_PATH;
 const PUBLIC_ORIGIN = normalizePublicOrigin(process.env.PUBLIC_ORIGIN);
 
 function firstHeader(value) {
   return String(value ?? '').split(',')[0].trim();
+}
+
+function basePrefix(basePath) {
+  return basePath === '/' ? '' : basePath;
+}
+
+// Reverse proxies advertise the public mount path with X-Forwarded-Prefix
+// (for example nginx `proxy_set_header X-Forwarded-Prefix /voicemesh`).
+// Accept a single, normalized, path-only value and fall back to BASE_PATH.
+function forwardedPrefix(req) {
+  const raw = firstHeader(req.headers['x-forwarded-prefix']);
+  if (!raw || raw.length > 256) return '';
+  const normalized = normalizeBasePath(raw);
+  if (!/^\/[A-Za-z0-9._~/-]*$/.test(normalized)) return '';
+  if (/(^|\/)\.\.?(\/|$)/.test(normalized)) return '';
+  return normalized;
+}
+
+function requestBasePath(req) {
+  return forwardedPrefix(req) || BASE_PATH;
 }
 
 function requestOrigin(req) {
@@ -80,7 +99,7 @@ function forwardedHost(req) {
 }
 
 function publicBaseUrl(req) {
-  return `${requestOrigin(req)}${BASE_PREFIX}/`;
+  return `${requestOrigin(req)}${basePrefix(requestBasePath(req))}/`;
 }
 
 function escapeHtml(value) {
@@ -248,6 +267,8 @@ function handleHttp(req, res) {
     return sendJson(res, 400, { error: 'Bad request' });
   }
   const pathname = requestUrl.pathname;
+  const requestBase = requestBasePath(req);
+  const requestPrefix = basePrefix(requestBase);
 
   // Docker health checks always hit the root, independent of the public base
   // path, so they keep working behind any proxy configuration.
@@ -256,15 +277,15 @@ function handleHttp(req, res) {
       ok: true,
       rooms: rooms.size,
       uptime: Math.round(process.uptime()),
-      basePath: BASE_PATH,
+      basePath: requestBase,
     });
   }
 
   // Redirect the public prefix without a trailing slash so relative asset
   // URLs resolve consistently (e.g. /voicechat -> /voicechat/).
-  if (BASE_PREFIX && pathname === BASE_PREFIX) {
+  if (requestPrefix && pathname === requestPrefix) {
     res.writeHead(301, {
-      Location: `${BASE_PREFIX}/${requestUrl.search}`,
+      Location: `${requestPrefix}/${requestUrl.search}`,
       'Content-Length': 0,
       'Cache-Control': 'no-store',
     });
@@ -274,8 +295,8 @@ function handleHttp(req, res) {
   // Accept both prefixed routes and unprefixed routes. The latter keeps
   // deployments working when a reverse proxy strips the base path.
   let routePath = pathname;
-  if (BASE_PREFIX && pathname.startsWith(`${BASE_PREFIX}/`)) {
-    routePath = pathname.slice(BASE_PREFIX.length) || '/';
+  if (requestPrefix && pathname.startsWith(`${requestPrefix}/`)) {
+    routePath = pathname.slice(requestPrefix.length) || '/';
   }
 
   if (routePath === '/healthz') {
@@ -283,7 +304,7 @@ function handleHttp(req, res) {
       ok: true,
       rooms: rooms.size,
       uptime: Math.round(process.uptime()),
-      basePath: BASE_PATH,
+      basePath: requestBase,
     });
   }
 
@@ -292,7 +313,7 @@ function handleHttp(req, res) {
       iceServers: ICE_SERVERS,
       maxRoomSize: MAX_ROOM_SIZE,
       roomGraceMs: ROOM_GRACE_MS,
-      basePath: BASE_PATH,
+      basePath: requestBase,
     });
   }
 
@@ -517,8 +538,9 @@ server.on('upgrade', (req, socket, head) => {
     return;
   }
 
+  const wsPrefix = basePrefix(requestBasePath(req));
   let wsPath = pathname;
-  if (BASE_PREFIX && pathname === `${BASE_PREFIX}/ws`) {
+  if (wsPrefix && pathname === `${wsPrefix}/ws`) {
     wsPath = '/ws';
   }
 

@@ -133,8 +133,6 @@ Copy the `build` directory to the server, then run the launcher:
 ```bash
 scp -r build ubuntu@your-server:~/
 ssh ubuntu@your-server 'cd ~/build && ./run.sh'
-# or serve it under a subpath:
-ssh ubuntu@your-server 'cd ~/build && ./run.sh -p /voicechat/'
 ```
 
 Run the launcher with `./run.sh` or `bash run.sh`. It requires bash; if started
@@ -150,16 +148,14 @@ as `sh run.sh` (dash), it automatically re-executes under bash.
 
 The app then keeps running without an SSH session, but it does not come back
 automatically after a server reboot or Docker daemon restart. Open
-`http://<server-ip>:6102`, or `http://<server-ip>:6102/voicechat/` when a base
-path was passed.
+`http://<server-ip>:6102`.
 
 ### run.sh options
 
 | Option / variable | Default            | Purpose                                      |
 | ----------------- | ------------------ | -------------------------------------------- |
-| `-p`, `--path`    | `/`                | Public URI base path, e.g. `/voicechat/`     |
+| `-h`, `--help`    |                    | Show usage                                   |
 | `PORT`            | `6102`             | Host port published by Docker                |
-| `BASE_PATH`       | `/`                | Base path when `-p` is not given             |
 | `CONTAINER_NAME`  | `voicechat`        | Container name                               |
 | `IMAGE`           | `voicechat:latest` | Image tag inside the archive                 |
 | `CERT_DIR`        | *(unset)*          | Mount `fullchain.pem` + `privkey.pem`, enable HTTPS |
@@ -177,28 +173,42 @@ PORT=443 CERT_DIR=/etc/letsencrypt/live/voice.example.com ./run.sh
 
 ### Serving under a subpath
 
-Pass the public prefix with `-p` or `--path`:
+The app always serves from `/` inside the container. To mount it under a
+subpath, terminate a reverse proxy in front and have it send the public prefix
+with `X-Forwarded-Prefix`. Example nginx configuration:
 
-```bash
-./run.sh -p /voicechat/
+```nginx
+location = /voicemesh/ws {
+    proxy_pass http://127.0.0.1:6102/ws;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Prefix /voicemesh;
+}
+
+location = /voicemesh {
+    proxy_pass http://127.0.0.1:6102/;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Prefix /voicemesh;
+}
+
+location ^~ /voicemesh/ {
+    proxy_pass http://127.0.0.1:6102/;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Prefix /voicemesh;
+}
 ```
 
-Leading and trailing slashes are normalized, so all of these are equivalent:
-
-```bash
-./run.sh -p voicechat
-./run.sh -p /voicechat
-./run.sh -p //voicechat//
-```
-
-The app then serves its page, assets, API, WebSocket and invite links under
-`/voicechat/`. A request to `/voicechat` is redirected to `/voicechat/` so
-relative assets resolve correctly. `/healthz` remains available at the root for
-Docker health checks.
-
-If a reverse proxy forwards `/voicechat/*` to the container, either preserve the
-prefix or strip it — the server accepts both prefixed and unprefixed routes.
-Invite links always use the configured prefix.
+The proxy may strip or preserve the prefix — the server accepts both prefixed
+and unprefixed routes. The header is normalized per request and drives
+canonical/OG/sitemap URLs, `/api/config`, and `robots.txt`. `/healthz` remains
+available at the root for Docker health checks. Invite links are built by the
+browser from the page URL, so they stay under `/voicemesh/`.
 
 Accessing the mount point without the trailing slash (for example
 `https://host/voicechat`, even behind a proxy that strips the prefix) is handled
@@ -223,12 +233,18 @@ voice.example.com {
 }
 ```
 
-For a subpath deployment, keep the prefix when proxying (or strip it; both are
-accepted):
+For a subpath deployment, tell the app the public prefix with
+`X-Forwarded-Prefix`:
 
 ```
 voice.example.com {
-    reverse_proxy /voicechat/* 127.0.0.1:6102
+    handle_path /voicechat/* {
+        reverse_proxy 127.0.0.1:6102 {
+            header_up X-Forwarded-Prefix /voicechat
+            header_up X-Forwarded-Proto https
+            header_up Host {host}
+        }
+    }
 }
 ```
 
@@ -249,7 +265,7 @@ Self-signed certificates work only after every client explicitly trusts them.
 ## SEO and sharing metadata
 
 The HTML is rendered per request, so canonical URLs and social images work under
-the configured base path:
+the proxy-provided prefix:
 
 - `<title>`, description, keywords, author, robots
 - canonical URL
@@ -262,12 +278,12 @@ Behind a TLS proxy, set the public origin explicitly so canonical/sitemap URLs
 use `https` and the public host:
 
 ```bash
-PUBLIC_ORIGIN=https://hybriona.com ./run.sh -p /voicemesh/
+PUBLIC_ORIGIN=https://hybriona.com ./run.sh
 ```
 
-`PUBLIC_ORIGIN` is origin-only (`scheme://host`); the base path is applied
-automatically. If it is not set, the app uses `X-Forwarded-Proto`,
-`X-Forwarded-Host` and `Host` headers.
+`PUBLIC_ORIGIN` is origin-only (`scheme://host`); the prefix comes from
+`X-Forwarded-Prefix` (falling back to `/`). If `PUBLIC_ORIGIN` is not set, the
+app uses `X-Forwarded-Proto`, `X-Forwarded-Host` and `Host` headers.
 
 The generated endpoints live under the app mount:
 
