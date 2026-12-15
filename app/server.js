@@ -235,9 +235,11 @@ function serveIndex(req, res) {
       return sendJson(res, 500, { error: 'Could not load the app' });
     }
 
+    const baseHref = `${basePrefix(requestBasePath(req))}/`;
     const publicUrl = publicBaseUrl(req);
     const publicImage = `${publicUrl}og-image.png`;
     const body = html
+      .replaceAll('{{BASE_HREF}}', escapeHtml(baseHref))
       .replaceAll('{{PUBLIC_URL}}', escapeHtml(publicUrl))
       .replaceAll('{{PUBLIC_IMAGE}}', escapeHtml(publicImage));
 

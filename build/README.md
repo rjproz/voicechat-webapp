@@ -181,9 +181,9 @@ invite links follow the browser URL. If WebSocket upgrades fail with 403 because
 the proxy rewrote the `Host` header, run with `ALLOW_ANY_ORIGIN=1`.
 
 Opening the mount point **without** the trailing slash (for example
-`https://host/voicechat`) also works: the client normalizes the URL to
-`/voicechat/`, sets the correct base path, and loads styles/scripts/API/WebSocket
-from there. For Apache, an optional extra safeguard is:
+`https://host/voicechat`) also works: the server injects `<base href="/voicechat/">`
+from `X-Forwarded-Prefix`, so relative styles/scripts/API/WebSocket resolve under
+the mount. For a server-side redirect (Apache example), you can also add:
 
 ```apache
 RedirectMatch 301 ^/voicechat$ /voicechat/

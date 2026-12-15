@@ -86,14 +86,15 @@ Both prefixed and unprefixed routes are accepted; `/base` redirects to `/base/`.
 `run.sh` has no `-p`/`--path` flag and does not pass `BASE_PATH`; the server
 still accepts `BASE_PATH` as a fallback when no header is sent.
 
-- `index.html` injects `<base>` and loads CSS/JS dynamically from a bootstrap
-  script so a no-trailing-slash mount does not 404. Do **not** add static
-  `/styles.css`, `/app.js`, or other absolute asset tags; use relative paths or
-  the existing bootstrap.
+- `index.html` has a server-injected `<base href="{{BASE_HREF}}">` derived from
+  the request base path. Assets are static relative tags (for example
+  `<link rel="stylesheet" href="styles.css">`) so CSS is discovered during head
+  parsing with no flash of unstyled content. Do **not** add absolute asset paths
+  (`/styles.css`, `/app.js`), and do not move CSS/JS back to dynamic injection.
 - `app.js` derives `BASE_PATH` from the injected `<base>` / URL. API, WebSocket
   and invite links must stay under it.
-- `index.html` contains `{{PUBLIC_URL}}` and `{{PUBLIC_IMAGE}}` placeholders
-  replaced per request by `serveIndex()`. Preserve them.
+- `index.html` contains `{{BASE_HREF}}`, `{{PUBLIC_URL}}` and `{{PUBLIC_IMAGE}}`
+  placeholders replaced per request by `serveIndex()`. Preserve them.
 - `/robots.txt` and `/sitemap.xml` are generated dynamically. Set
   `PUBLIC_ORIGIN=https://<domain>` behind a TLS proxy so canonical/OG/sitemap
   URLs are correct.

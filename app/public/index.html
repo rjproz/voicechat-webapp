@@ -2,9 +2,18 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <base href="{{BASE_HREF}}">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#080b10">
   <meta name="color-scheme" content="dark">
+  <style>
+    html {
+      background: #080b10;
+    }
+  </style>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="manifest" href="site.webmanifest">
+  <link rel="apple-touch-icon" href="icon-512.png">
   <title>VoiceMesh — Peer-to-peer group voice chat</title>
   <meta
     name="description"
@@ -67,52 +76,6 @@
     }
   </script>
 
-  <script>
-    // Resolve the mount directory first. A reverse proxy may expose a subpath
-    // without a trailing slash (e.g. /voicemesh); add it so relative assets and
-    // API/WS URLs stay under the mount. Assets are injected from here, after
-    // the <base> tag exists, so the browser's preload scanner never requests
-    // them from the wrong path.
-    (function () {
-      var path = window.location.pathname || '/';
-      if (path.charAt(path.length - 1) === '/') {
-        // already a directory
-      } else if (/\.[a-z0-9]+$/i.test(path)) {
-        path = path.slice(0, path.lastIndexOf('/') + 1) || '/';
-      } else {
-        path += '/';
-        window.history.replaceState(
-          null,
-          '',
-          path + window.location.search + window.location.hash
-        );
-      }
-
-      var base = document.createElement('base');
-      base.href = path;
-      document.head.appendChild(base);
-
-      var style = document.createElement('link');
-      style.rel = 'stylesheet';
-      style.href = 'styles.css';
-      document.head.appendChild(style);
-
-      var manifest = document.createElement('link');
-      manifest.rel = 'manifest';
-      manifest.href = 'site.webmanifest';
-      document.head.appendChild(manifest);
-
-      var touchIcon = document.createElement('link');
-      touchIcon.rel = 'apple-touch-icon';
-      touchIcon.href = 'icon-512.png';
-      document.head.appendChild(touchIcon);
-    })();
-  </script>
-  <style>
-    html {
-      background: #080b10;
-    }
-  </style>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23080b10'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23b8ff3d' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%23b8ff3d'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -398,12 +361,6 @@
     </div>
   </div>
 
-  <script>
-    (function () {
-      var script = document.createElement('script');
-      script.src = 'app.js';
-      document.body.appendChild(script);
-    })();
-  </script>
+  <script src="app.js"></script>
 </body>
 </html>

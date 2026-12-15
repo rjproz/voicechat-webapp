@@ -211,10 +211,10 @@ available at the root for Docker health checks. Invite links are built by the
 browser from the page URL, so they stay under `/voicemesh/`.
 
 Accessing the mount point without the trailing slash (for example
-`https://host/voicechat`, even behind a proxy that strips the prefix) is handled
-as well: the client normalizes the URL to `/voicechat/`, adds a `<base>` for the
-mount directory, and then loads assets so they do not 404. As a belt-and-braces
-server-side fix for Apache, you can also add:
+`https://host/voicechat`, even behind a proxy that strips the prefix) works as
+well: the server injects `<base href="/voicechat/">` from `X-Forwarded-Prefix`,
+so relative assets, API calls and WebSocket URLs resolve under the mount. For a
+canonical URL and a server-side redirect, you can also add (Apache example):
 
 ```apache
 RedirectMatch 301 ^/voicechat$ /voicechat/

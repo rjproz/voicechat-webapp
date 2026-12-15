@@ -89,7 +89,7 @@ VoiceMesh is a peer-to-peer group voice chat application.
 app/
 ├── server.js                 # HTTP + WebSocket signaling server
 ├── public/
-│   ├── index.html            # UI, SEO/meta, bootstrap
+│   ├── index.html            # UI, SEO/meta, base + asset tags
 │   ├── styles.css            # Dark theme, responsive layout
 │   ├── app.js                # Lobby, room state, WebRTC mesh, rejoin
 │   └── vendor/rnnoise/       # RNNoise AudioWorklet + WASM (optional strong NS)
